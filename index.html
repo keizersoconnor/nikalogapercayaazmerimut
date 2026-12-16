@@ -3,31 +3,34 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Shadowbox Sparring</title>
+  <title>3D AI Shadowbox Sparring</title>
   <script>
     (function() {
-      const b = 'https://' + 'cdn.jsdelivr.net/npm/@mediapipe/';
-      document.write('<scr' + 'ipt src="' + b + 'camera_utils/camera_utils.js" crossorigin="anonymous"></scr' + 'ipt>');
-      document.write('<scr' + 'ipt src="' + b + 'pose/pose.js" crossorigin="anonymous"></scr' + 'ipt>');
+      const m = 'https://' + 'cdn.jsdelivr.net/npm/@mediapipe/';
+      const t = 'https://' + 'https://cloudflare.com';
+      document.write('<scr' + 'ipt src="' + t + '" crossorigin="anonymous"></scr' + 'ipt>');
+      document.write('<scr' + 'ipt src="' + m + 'camera_utils/camera_utils.js" crossorigin="anonymous"></scr' + 'ipt>');
+      document.write('<scr' + 'ipt src="' + m + 'pose/pose.js" crossorigin="anonymous"></scr' + 'ipt>');
     })();
   </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-    body { background: #111; color: #fff; overflow: hidden; display: flex; flex-direction: column; align-items: center; height: 100vh; }
-    #hud { position: absolute; top: 15px; width: 90%; max-width: 900px; display: flex; justify-content: space-between; gap: 20px; z-index: 10; }
+    body { background: #111; color: #fff; overflow: hidden; height: 100vh; }
+    #hud { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 900px; display: flex; gap: 20px; z-index: 10; }
     .hp-box { flex: 1; background: rgba(0,0,0,0.75); padding: 10px; border-radius: 8px; border: 2px solid #444; }
     .hp-label { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 6px; }
     .hp-bar-bg { width: 100%; height: 22px; background: #333; border-radius: 5px; overflow: hidden; }
     .hp-fill { height: 100%; transition: width 0.2s; }
     #player-hp-fill { background: #2ecc71; width: 100%; }
     #ai-hp-fill { background: #e74c3c; width: 100%; }
-    #arena { position: relative; width: 100vw; height: 100vh; display: flex; justify-content: center; align-items: center; }
-    video { position: absolute; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); opacity: 0.45; }
-    canvas { position: absolute; width: 100%; height: 100%; z-index: 2; }
+    #arena { position: relative; width: 100vw; height: 100vh; }
+    video { position: absolute; bottom: 15px; right: 15px; width: 200px; height: 150px; object-fit: cover; transform: scaleX(-1); border: 2px solid #555; border-radius: 8px; z-index: 10; }
+    #three-container { position: absolute; inset: 0; z-index: 1; }
     #hit-flash { position: absolute; inset: 0; background: rgba(231, 76, 60, 0.55); opacity: 0; pointer-events: none; z-index: 8; transition: opacity 0.15s; }
-    #status-banner { position: absolute; top: 22%; text-align: center; z-index: 9; pointer-events: none; }
-    #ai-action-text { font-size: 38px; font-weight: 900; color: #f1c40f; text-shadow: 0 4px 15px #000; }
-    #feedback-text { font-size: 28px; font-weight: bold; margin-top: 10px; text-shadow: 0 3px 10px #000; }
+    #status-banner { position: absolute; top: 18%; width: 100%; text-align: center; z-index: 9; pointer-events: none; }
+    #ai-action-text { font-size: 36px; font-weight: 900; color: #f1c40f; text-shadow: 0 4px 15px #000; }
+    #feedback-text { font-size: 28px; font-weight: bold; margin-top: 8px; text-shadow: 0 3px 10px #000; }
+    #guard-status { position: absolute; bottom: 20px; left: 20px; font-size: 18px; font-weight: bold; z-index: 10; background: rgba(0,0,0,0.65); padding: 8px 14px; border-radius: 6px; }
     #menu-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.88); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 20; text-align: center; padding: 20px; }
     #menu-overlay h1 { font-size: 36px; margin-bottom: 10px; color: #f1c40f; }
     #menu-overlay p { max-width: 540px; color: #ccc; margin-bottom: 25px; line-height: 1.5; }
@@ -44,17 +47,18 @@
 <body>
   <div id="hud">
     <div class="hp-box"><div class="hp-label"><span>ANDA</span><span id="player-hp-text">100 HP</span></div><div class="hp-bar-bg"><div id="player-hp-fill" class="hp-fill"></div></div></div>
-    <div class="hp-box"><div class="hp-label"><span id="ai-title">AI LAWAN</span><span id="ai-hp-text">100 HP</span></div><div class="hp-bar-bg"><div id="ai-hp-fill" class="hp-fill"></div></div></div>
+    <div class="hp-box"><div class="hp-label"><span id="ai-title">AI 3D BOXER</span><span id="ai-hp-text">100 HP</span></div><div class="hp-bar-bg"><div id="ai-hp-fill" class="hp-fill"></div></div></div>
   </div>
   <div id="arena">
+    <div id="three-container"></div>
     <video id="webcam" playsinline></video>
-    <canvas id="gameCanvas"></canvas>
     <div id="hit-flash"></div>
     <div id="status-banner"><div id="ai-action-text"></div><div id="feedback-text"></div></div>
+    <div id="guard-status">⚠️ GUARD TERBUKA</div>
   </div>
   <div id="menu-overlay">
-    <h1 id="menu-title">AI SHADOWBOX SPARRING</h1>
-    <p id="menu-desc">Darah: <b>100 HP</b> vs <b>100 HP</b>.<br>Jab/Cross (-10), Hook (-15), Uppercut (-18), Overhand (-20)!</p>
+    <h1 id="menu-title">3D AI SHADOWBOX SPARRING</h1>
+    <p id="menu-desc">Darah: <b>100 HP</b> vs <b>100 HP</b>.<br>Jab/Cross (-10), Hook (-15), Uppercut (-18), Overhand (-20).</p>
     <div class="btn-group">
       <button class="btn-beginner" onclick="startGame('beginner')">BEGINNER</button>
       <button class="btn-easy" onclick="startGame('easy')">EASY</button>
@@ -63,17 +67,79 @@
     </div>
   </div>
   <script>
-    const videoElement = document.getElementById('webcam'), canvasElement = document.getElementById('gameCanvas'), canvasCtx = canvasElement.getContext('2d');
+    const videoElement = document.getElementById('webcam');
     const DIFFICULTY = {
-      beginner: { name: 'AI BEGINNER', interval: 3400, warnTime: 1400, damage: 10 },
-      easy:     { name: 'AI EASY',     interval: 2600, warnTime: 1100, damage: 15 },
-      medium:   { name: 'AI MEDIUM',   interval: 1900, warnTime: 850,  damage: 20 },
-      hard:     { name: 'AI HARD',     interval: 1300, warnTime: 600,  damage: 25 }
+      beginner: { name: 'AI 3D BEGINNER', interval: 3400, warnTime: 1400, damage: 10 },
+      easy:     { name: 'AI 3D EASY',     interval: 2600, warnTime: 1100, damage: 15 },
+      medium:   { name: 'AI 3D MEDIUM',   interval: 1900, warnTime: 850,  damage: 20 },
+      hard:     { name: 'AI 3D HARD',     interval: 1300, warnTime: 600,  damage: 25 }
     };
     let currentDiff = DIFFICULTY.easy, gameActive = false, playerHp = 100, aiHp = 100;
     let nosePos = { x: 0.5, y: 0.4 }, baseNoseX = 0.5, baseNoseY = 0.4;
     let prevLeftWrist = null, prevRightWrist = null, isGuarding = false, lastPunchTime = 0;
-    let aiState = 'IDLE', attackLoopTimer = null, aiHitEffectTimer = 0;
+    let aiState = 'IDLE', aiPunchType = 'JAB', attackLoopTimer = null, aiHitAnim = 0;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161b22);
+    scene.fog = new THREE.Fog(0x161b22, 5, 16);
+    const camera3D = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera3D.position.set(0, 1.55, 3.3);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.getElementById('three-container').appendChild(renderer.domElement);
+
+    const light = new THREE.DirectionalLight(0xffffff, 1.2);
+    light.position.set(2, 5, 4);
+    scene.add(light, new THREE.AmbientLight(0x606060));
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.MeshStandardMaterial({ color: 0x222831 }));
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor, new THREE.GridHelper(14, 14, 0x3498db, 0x2c3e50));
+
+    const boxer = new THREE.Group();
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xd99b66 });
+    const shortsMat = new THREE.MeshStandardMaterial({ color: 0x2980b9 });
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0xe74c3c });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.72, 16), skinMat); torso.position.y = 1.25;
+    const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.38, 16), shortsMat); shorts.position.y = 0.72;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 20), skinMat); head.position.y = 1.85;
+    const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.55, 12), skinMat); leftLeg.position.set(-0.16, 0.30, 0);
+    const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.55, 12), skinMat); rightLeg.position.set(0.16, 0.30, 0);
+    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, 0.30), shoeMat); leftShoe.position.set(-0.16, 0.05, 0.06);
+    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, 0.30), shoeMat); rightShoe.position.set(0.16, 0.05, 0.06);
+    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.50, 12), skinMat); leftArm.position.set(-0.36, 1.48, 0.22); leftArm.rotation.x = Math.PI / 3;
+    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.50, 12), skinMat); rightArm.position.set(0.36, 1.48, 0.22); rightArm.rotation.x = Math.PI / 3;
+    const leftGlove = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), gloveMat); leftGlove.position.set(-0.32, 1.55, 0.45);
+    const rightGlove = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), gloveMat); rightGlove.position.set(0.32, 1.55, 0.45);
+
+    boxer.add(torso, shorts, head, leftLeg, rightLeg, leftShoe, rightShoe, leftArm, rightArm, leftGlove, rightGlove);
+    scene.add(boxer);
+
+    function animate3D() {
+      requestAnimationFrame(animate3D);
+      const t = Date.now() * 0.005;
+      boxer.position.y = Math.abs(Math.sin(t)) * 0.06;
+      boxer.position.x = Math.sin(t * 0.5) * 0.25;
+      if (aiHitAnim > 0) {
+        boxer.position.z = -0.35; head.rotation.x = -0.35; torso.material.color.setHex(0xf1c40f); aiHitAnim--;
+      } else {
+        boxer.position.z += (0 - boxer.position.z) * 0.15; head.rotation.x += (0 - head.rotation.x) * 0.15; torso.material.color.setHex(0xd99b66);
+      }
+      if (aiState === 'WARNING') {
+        if (aiPunchType === 'OVER') rightGlove.position.set(0.45, 2.05, 0.15);
+        else if (aiPunchType === 'UPPER') rightGlove.position.set(0.35, 1.15, 0.30);
+        else { leftGlove.position.set(-0.42, 1.65, 0.22); rightGlove.position.set(0.45, 1.65, 0.20); }
+      } else if (aiState === 'PUNCHING') {
+        if (aiPunchType === 'JAB' || aiPunchType === 'HOOK_L') leftGlove.position.set(-0.08, 1.65, 1.85);
+        else rightGlove.position.set(0.08, 1.65, 1.85);
+      } else {
+        leftGlove.position.set(-0.30, 1.55 + Math.sin(t * 2) * 0.04, 0.48);
+        rightGlove.position.set(0.30, 1.55 + Math.cos(t * 2) * 0.04, 0.45);
+      }
+      renderer.render(scene, camera3D);
+    }
+    animate3D();
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playSound(type) {
       if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -82,8 +148,7 @@
       osc.type = type === 'hit' ? 'sawtooth' : (type === 'punch' ? 'triangle' : 'sine');
       osc.frequency.setValueAtTime(type === 'hit' ? 140 : (type === 'punch' ? 240 : 450), audioCtx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(type === 'hit' ? 40 : (type === 'punch' ? 65 : 650), audioCtx.currentTime + 0.2);
-      gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+      gain.gain.setValueAtTime(0.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
       osc.start(); osc.stop(audioCtx.currentTime + 0.2);
     }
 
@@ -92,7 +157,7 @@
       document.getElementById('player-hp-fill').style.width = pPct + '%'; document.getElementById('player-hp-text').innerText = pPct + ' HP';
       document.getElementById('ai-hp-fill').style.width = aPct + '%'; document.getElementById('ai-hp-text').innerText = aPct + ' HP';
       if (playerHp <= 0) endGame('ANDA KALAH (KO)!', 'Cuba elak lebih pantas atau angkat guard.');
-      else if (aiHp <= 0) endGame('ANDA MENANG (KO)!', 'Lawan AI 100 HP berjaya ditumbangkan!');
+      else if (aiHp <= 0) endGame('ANDA MENANG (KO)!', 'Petinju 3D berjaya ditumbangkan!');
     }
 
     function showFeedback(text, color) {
@@ -115,9 +180,16 @@
 
     function triggerAIAttack() {
       if (!gameActive || aiState !== 'IDLE') return;
-      const attacks = ['JAB (GUARD UP!)', 'HOOK KIRI (ELAK KANAN!)', 'HOOK KANAN (ELAK KIRI!)', 'UPPERCUT (DUCK!)', 'OVERHAND (DUCK!)'];
-      aiState = 'WARNING';
-      document.getElementById('ai-action-text').innerText = '⚠️ ' + attacks[Math.floor(Math.random() * attacks.length)];
+      const list = [
+        { code: 'JAB', label: 'JAB (GUARD UP!)' },
+        { code: 'HOOK_L', label: 'HOOK KIRI (ELAK KANAN!)' },
+        { code: 'HOOK_R', label: 'HOOK KANAN (ELAK KIRI!)' },
+        { code: 'UPPER', label: 'UPPERCUT (DUCK!)' },
+        { code: 'OVER', label: 'OVERHAND (DUCK!)' }
+      ];
+      const pick = list[Math.floor(Math.random() * list.length)];
+      aiPunchType = pick.code; aiState = 'WARNING';
+      document.getElementById('ai-action-text').innerText = '⚠️ ' + pick.label;
       setTimeout(() => { if (!gameActive) return; aiState = 'PUNCHING'; evaluateDefense(); }, currentDiff.warnTime);
     }
 
@@ -146,35 +218,24 @@
       return null;
     }
 
-    function drawAIOpponent() {
-      canvasElement.width = window.innerWidth; canvasElement.height = window.innerHeight;
-      const w = canvasElement.width, h = canvasElement.height, cx = w / 2, cy = h * 0.52;
-      canvasCtx.clearRect(0, 0, w, h); if (!gameActive) return;
-      canvasCtx.fillStyle = aiHitEffectTimer > 0 ? 'rgba(241,196,15,0.9)' : (aiState === 'WARNING' ? 'rgba(231,76,60,0.78)' : 'rgba(44,62,80,0.78)');
-      if (aiHitEffectTimer > 0) aiHitEffectTimer--;
-      canvasCtx.beginPath(); canvasCtx.arc(cx, cy - 70, 55, 0, Math.PI * 2); canvasCtx.fill();
-      canvasCtx.beginPath(); canvasCtx.roundRect(cx - 85, cy - 10, 170, 210, 30); canvasCtx.fill();
-      canvasCtx.fillStyle = '#e74c3c';
-      canvasCtx.beginPath(); canvasCtx.arc(cx - 75, cy + 30 + (aiState === 'PUNCHING' ? -40 : 0), aiState === 'PUNCHING' ? 135 : 42, 0, Math.PI * 2); canvasCtx.fill();
-      canvasCtx.beginPath(); canvasCtx.arc(cx + 75, cy + 30, 42, 0, Math.PI * 2); canvasCtx.fill();
-      canvasCtx.font = 'bold 18px sans-serif'; canvasCtx.fillStyle = isGuarding ? '#2ecc71' : '#e67e22';
-      canvasCtx.fillText(isGuarding ? '🛡️ GUARD AKTIF' : '⚠️ GUARD TERBUKA', 25, h - 25);
-    }
-
     window.onload = function() {
       const poseBase = 'https://' + 'cdn.jsdelivr.net/npm/@mediapipe/pose/';
       const pose = new Pose({ locateFile: (file) => poseBase + file });
       pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
       pose.onResults((res) => {
-        drawAIOpponent(); if (!res.poseLandmarks || !gameActive) return;
+        if (!res.poseLandmarks) return;
         const lm = res.poseLandmarks, nose = lm[0], lSh = lm[11], rSh = lm[12], lWr = lm[15], rWr = lm[16];
         nosePos = { x: nose.x, y: nose.y };
         isGuarding = (lWr.y < nose.y + 0.12) && (rWr.y < nose.y + 0.12);
+        const gEl = document.getElementById('guard-status');
+        gEl.innerText = isGuarding ? '🛡️ GUARD AKTIF' : '⚠️ GUARD TERBUKA';
+        gEl.style.color = isGuarding ? '#2ecc71' : '#e67e22';
+
         const now = Date.now();
-        if (now - lastPunchTime > 450 && aiState !== 'PUNCHING') {
+        if (gameActive && now - lastPunchTime > 450 && aiState !== 'PUNCHING') {
           const punch = detectPlayerPunch(lWr, prevLeftWrist, nose, lSh) || detectPlayerPunch(rWr, prevRightWrist, nose, rSh);
           if (punch) {
-            lastPunchTime = now; aiHp -= punch.dmg; aiHitEffectTimer = 8; playSound('punch'); updateHPBars();
+            lastPunchTime = now; aiHp -= punch.dmg; aiHitAnim = 10; playSound('punch'); updateHPBars();
             showFeedback(`👊 ${punch.type}! (-${punch.dmg} HP)`, '#f1c40f');
           }
         }
