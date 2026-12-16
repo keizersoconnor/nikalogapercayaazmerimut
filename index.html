@@ -426,195 +426,480 @@
       renderer.render(scene, camera3D);
     }
     animate3D();
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    function playSound(type) {
-      if (audioCtx.state === 'suspended') audioCtx.resume();
-      const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-      osc.connect(gain); gain.connect(audioCtx.destination);
-      if (type === 'bell') {
-        osc.type = 'sine'; osc.frequency.setValueAtTime(880, audioCtx.currentTime);
-        gain.gain.setValueAtTime(0.6, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1.1);
-        osc.start(); osc.stop(audioCtx.currentTime + 1.1); return;
+
+    // Web Audio API SFX (Tiada fail audio luaran diperlukan)
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+    function getAudio() {
+      if (!audioCtx && AudioCtx) audioCtx = new AudioCtx();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+    function playSFX(type) {
+      const ctx = getAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'PUNCH') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.start(now); osc.stop(now + 0.095);
+      } else if (type === 'HIT') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.start(now); osc.stop(now + 0.17);
+      } else if (type === 'BLOCK') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(260, now);
+        osc.frequency.exponentialRampToValueAtTime(110, now + 0.07);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.start(now); osc.stop(now + 0.075);
+      } else if (type === 'DODGE') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(580, now + 0.11);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.start(now); osc.stop(now + 0.12);
+      } else if (type === 'WARN') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(620, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now); osc.stop(now + 0.085);
+      } else if (type === 'BELL') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.45);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now); osc.stop(now + 0.46);
       }
-      if (type === 'walkout') {
-        osc.type = 'sawtooth'; osc.frequency.setValueAtTime(95, audioCtx.currentTime); osc.frequency.linearRampToValueAtTime(145, audioCtx.currentTime + 1.4);
-        gain.gain.setValueAtTime(0.35, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 1.4);
-        osc.start(); osc.stop(audioCtx.currentTime + 1.4); return;
-      }
-      osc.type = type === 'hit' ? 'sawtooth' : (type === 'punch' ? 'triangle' : 'sine');
-      osc.frequency.setValueAtTime(type === 'hit' ? 140 : (type === 'punch' ? 240 : 450), audioCtx.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(type === 'hit' ? 40 : (type === 'punch' ? 65 : 650), audioCtx.currentTime + 0.2);
-      gain.gain.setValueAtTime(0.5, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
-      osc.start(); osc.stop(audioCtx.currentTime + 0.2);
     }
 
-    function updateHPBars() {
-      const pPct = Math.max(0, playerHp), aPct = Math.max(0, aiHp);
-      document.getElementById('player-hp-fill').style.width = pPct + '%'; document.getElementById('player-hp-text').innerText = pPct + ' HP';
-      document.getElementById('ai-hp-fill').style.width = aPct + '%'; document.getElementById('ai-hp-text').innerText = aPct + ' HP';
-      if (playerHp <= 0) {
-        const msg = isTournament ? `Tersingkir di ${TOURNEY_LADDER[tourneyIdx].round} [${tourneyDiff.toUpperCase()}]!` : 'Cuba elak dengan kepala (VR Head-Track) & angkat guard.';
-        endGame('ANDA KALAH (KO)!', msg);
-      } else if (aiHp <= 0) {
-        if (isTournament && tourneyIdx < TOURNEY_LADDER.length - 1) {
-          gameActive = false; clearInterval(attackLoopTimer); tourneyIdx++;
-          document.getElementById('ai-action-text').innerText = '🏆 MENANG PUSINGAN! MARA KE ARENA SETERUSNYA...';
-          playSound('bell'); setTimeout(() => runTourneyRound(), 2000);
-        } else if (isTournament) {
-          endGame(`👑 JUARA TOURNAMENT (${tourneyDiff.toUpperCase()})!`, 'Tahniah! Anda menewaskan semua 4 arena & merangkul tali pinggang kejuaraan!');
+    function setFeedback(msg, color = '#2ecc71', duration = 900) {
+      const el = document.getElementById('feedback-text');
+      el.textContent = msg;
+      el.style.color = color;
+      if (setFeedback._t) clearTimeout(setFeedback._t);
+      if (duration > 0) {
+        setFeedback._t = setTimeout(() => {
+          if (document.getElementById('feedback-text').textContent === msg) {
+            document.getElementById('feedback-text').textContent = '';
+          }
+        }, duration);
+      }
+    }
+
+    function updateHPUI() {
+      playerHp = Math.max(0, Math.min(100, playerHp));
+      aiHp = Math.max(0, Math.min(100, aiHp));
+      document.getElementById('player-hp-text').textContent = `${Math.round(playerHp)} HP`;
+      document.getElementById('ai-hp-text').textContent = `${Math.round(aiHp)} HP`;
+      document.getElementById('player-hp-fill').style.width = `${playerHp}%`;
+      document.getElementById('ai-hp-fill').style.width = `${aiHp}%`;
+    }
+
+    function clearAttackLoop() {
+      if (attackLoopTimer) {
+        clearTimeout(attackLoopTimer);
+        attackLoopTimer = null;
+      }
+      comboSeqId++;
+    }
+
+    function endMatch(win) {
+      clearAttackLoop();
+      gameActive = false;
+      walkoutPhase = 'NONE';
+      aiState = 'IDLE';
+      document.getElementById('ai-action-text').textContent = '';
+      playSFX('BELL');
+
+      if (isTournament) {
+        if (win) {
+          if (tourneyIdx < TOURNEY_LADDER.length - 1) {
+            tourneyIdx++;
+            setFeedback(`🏆 MENANG! Mara ke ${TOURNEY_LADDER[tourneyIdx].round}...`, '#f1c40f', 2200);
+            setTimeout(() => launchTournamentRound(), 1800);
+            return;
+          } else {
+            document.getElementById('menu-title').textContent = '👑 JUARA TOURNAMENT VR!';
+            document.getElementById('menu-desc').textContent = `Tahniah! Anda menjuarai Tournament [${tourneyDiff.toUpperCase()}].`;
+          }
         } else {
-          endGame('ANDA MENANG (KO)!', `${matchCfg.title} tumbang di ${STAGES[sel.stage].name}!`);
+          document.getElementById('menu-title').textContent = '💥 TEWAS DALAM TOURNAMENT';
+          document.getElementById('menu-desc').textContent = `Tewas di ${TOURNEY_LADDER[tourneyIdx].round}. Cuba lagi!`;
         }
+        isTournament = false;
+        document.getElementById('tourney-badge').style.display = 'none';
+      } else {
+        document.getElementById('menu-title').textContent = win ? '🥊 MENANG VR SPARRING!' : '😵 TEWAS (KO)';
+        document.getElementById('menu-desc').textContent = win ? `Lawan ${matchCfg.title} berjaya ditewaskan!` : `Ditewaskan oleh ${matchCfg.title}.`;
       }
-    }
-
-    function showFeedback(text, color) {
-      const fb = document.getElementById('feedback-text'); fb.innerText = text; fb.style.color = color;
-      setTimeout(() => { if (fb.innerText === text) fb.innerText = ''; }, 800);
-    }
-
-    function startSingleMatch() { isTournament = false; document.getElementById('tourney-badge').style.display = 'none'; launchMatchFlow(); }
-    function startTournament(chosenDiff) { isTournament = true; tourneyIdx = 0; tourneyDiff = chosenDiff; runTourneyRound(); }
-
-    function runTourneyRound() {
-      const step = TOURNEY_LADDER[tourneyIdx];
-      sel.stage = step.stage; sel.diff = tourneyDiff; sel.fighter = step.fighter;
-      const badge = document.getElementById('tourney-badge'); badge.style.display = 'block';
-      badge.innerText = `🏆 TOURNAMENT [${tourneyDiff.toUpperCase()}]: ${step.round} (${tourneyIdx + 1}/4)`;
-      launchMatchFlow();
-    }
-
-    function launchMatchFlow() {
-      applySetup(); playerHp = 100; aiHp = 100; comboSeqId++;
-      document.getElementById('ai-title').innerText = matchCfg.title; updateHPBars();
-      document.getElementById('menu-overlay').style.display = 'none';
-
-      walkoutPhase = 'PLAYER'; walkoutTimer = 0; gameActive = false; aiState = 'IDLE'; aiGuardTimer = 0;
-      camBox.classList.add('walkout-zoom');
-      document.getElementById('ai-action-text').innerText = '🌟 FREESTYLE WALKOUT ANDA';
-      document.getElementById('feedback-text').innerText = 'Buat gaya bebas di kamera sebelah kanan!';
-      document.getElementById('feedback-text').style.color = '#2ecc71';
-      playSound('walkout');
-
-      setTimeout(() => {
-        camBox.classList.remove('walkout-zoom'); walkoutPhase = 'AI'; walkoutTimer = 0;
-        document.getElementById('ai-action-text').innerText = `🔥 ${matchCfg.title}`;
-        document.getElementById('feedback-text').innerText = STAGES[sel.stage].name;
-        document.getElementById('feedback-text').style.color = '#fff';
-        playSound('walkout');
-      }, 3600);
-
-      setTimeout(() => {
-        walkoutPhase = 'NONE'; gameActive = true; baseNoseX = nosePos.x; baseNoseY = nosePos.y;
-        document.getElementById('ai-action-text').innerText = '🥽 VR FIGHT!'; document.getElementById('feedback-text').innerText = '';
-        playSound('bell');
-        setTimeout(() => { if (document.getElementById('ai-action-text').innerText === '🥽 VR FIGHT!') document.getElementById('ai-action-text').innerText = ''; }, 700);
-        clearInterval(attackLoopTimer); attackLoopTimer = setInterval(triggerAIAttack, matchCfg.interval);
-      }, 6200);
-    }
-
-    function endGame(title, desc) {
-      gameActive = false; walkoutPhase = 'NONE'; comboSeqId++; camBox.classList.remove('walkout-zoom');
-      clearInterval(attackLoopTimer); document.getElementById('ai-action-text').innerText = '';
-      document.getElementById('menu-title').innerText = title; document.getElementById('menu-desc').innerHTML = desc;
       document.getElementById('menu-overlay').style.display = 'flex';
     }
 
-    function triggerAIAttack() {
-      if (!gameActive || aiState !== 'IDLE') return;
-      if (Math.random() < 0.25) {
-        aiState = 'FEINT'; aiPunchType = 'JAB'; playSound('dodge');
-        setTimeout(() => { if (aiState === 'FEINT') aiState = 'IDLE'; }, 420);
-        return;
-      }
-      const styleCombos = COMBOS[matchCfg.style] || COMBOS.OUTBOXER;
-      const combo = styleCombos[Math.floor(Math.random() * styleCombos.length)];
-      comboSeqId++; executeComboStep(combo, 0, comboSeqId);
-    }
-
-    function executeComboStep(combo, idx, seq) {
-      if (!gameActive || seq !== comboSeqId || idx >= combo.length) { if (seq === comboSeqId) aiState = 'IDLE'; return; }
-      aiPunchType = combo[idx]; aiState = 'WARNING';
-      const stepWarn = idx === 0 ? matchCfg.warnTime : Math.max(360, Math.round(matchCfg.warnTime * 0.65));
-      setTimeout(() => {
-        if (!gameActive || seq !== comboSeqId) return;
-        aiState = 'PUNCHING'; evaluateDefense();
-        setTimeout(() => {
-          if (seq !== comboSeqId) return;
-          aiState = 'IDLE'; if (idx + 1 < combo.length) executeComboStep(combo, idx + 1, seq);
-        }, 320);
-      }, stepWarn);
-    }
-
-    function evaluateDefense() {
-      const movedSide = Math.abs(nosePos.x - baseNoseX) > 0.08, ducked = (nosePos.y - baseNoseY) > 0.07;
-      const dmgMult = playerRange === 'CLOSE' ? 1.15 : (playerRange === 'FAR' ? 0.8 : 1.0);
-      const finalDmg = Math.round(matchCfg.damage * dmgMult);
-      if (movedSide || ducked) { playSound('dodge'); showFeedback('VR DODGE!', '#2ecc71'); }
-      else if (isGuarding) {
-        playSound('dodge'); const chip = Math.floor(finalDmg * 0.25); playerHp -= chip; updateHPBars();
-        showFeedback(`VR BLOCK (-${chip})`, '#3498db');
+    function damageAI(dmg, punchType = 'JAB') {
+      if (!gameActive || aiHp <= 0) return;
+      if (aiGuardTimer > 0) {
+        const reduced = Math.max(1, Math.round(dmg * 0.25));
+        aiHp -= reduced;
+        playSFX('BLOCK');
+        setFeedback(`🛡️ LAWAN BLOCK (-${reduced} HP)`, '#3498db', 750);
       } else {
-        playSound('hit'); playerHp -= finalDmg; updateHPBars(); showFeedback(`💥 -${finalDmg} HP`, '#ff4d4d');
-        const flash = document.getElementById('hit-flash'), arena = document.getElementById('arena');
-        flash.style.opacity = '1'; arena.classList.add('shake');
-        setTimeout(() => { flash.style.opacity = '0'; arena.classList.remove('shake'); }, 220);
+        aiHp -= dmg;
+        aiHitAnim = 12;
+        lastPlayerHitType = punchType;
+        playSFX('HIT');
+        setFeedback(`💥 ${punchType} KENA! (-${dmg} HP)`, '#2ecc71', 800);
       }
+      updateHPUI();
+      if (aiHp <= 0) endMatch(true);
     }
 
-    function detectPlayerPunch(w, pw, n, s) {
-      if (!pw) return null;
-      const dx = Math.abs(w.x - pw.x), dyUp = pw.y - w.y, dyDown = w.y - pw.y, dz = pw.z - w.z;
-      if (pw.y < n.y && dyDown > 0.07 && (w.z < -0.22 || dz > 0.09)) {
-        if (playerRange === 'FAR') { showFeedback('TERLALU JAUH!', '#95a5a6'); return null; }
-        return { type: 'OVERHAND', dmg: 20 };
+    function isPlayerDodging(punchType) {
+      const dx = nosePos.x - baseNoseX; // positif = ke kanan skrin (kerana video scaleX(-1))
+      const dy = nosePos.y - baseNoseY; // positif = tunduk ke bawah
+      if (punchType === 'JAB' || punchType === 'HOOK_L') {
+        return Math.abs(dx) > 0.065 || dy > 0.065;
       }
-      if (dyUp > 0.085 && w.y < s.y + 0.05 && w.z < -0.15) {
-        if (playerRange === 'FAR') { showFeedback('TERLALU JAUH!', '#95a5a6'); return null; }
-        return { type: 'UPPERCUT', dmg: 18 };
+      if (punchType === 'HOOK_R' || punchType === 'OVER') {
+        return Math.abs(dx) > 0.07 || dy > 0.07;
       }
-      if (dx > 0.11 && Math.abs(w.y - s.y) < 0.16 && w.z < -0.15) {
-        if (playerRange === 'FAR') { showFeedback('TERLALU JAUH!', '#95a5a6'); return null; }
-        return { type: 'HOOK', dmg: 15 };
+      if (punchType === 'UPPER') {
+        return Math.abs(dx) > 0.075;
       }
-      if ((w.z < -0.38 || dz > 0.11) && w.y < s.y + 0.14) return { type: 'JAB / CROSS', dmg: playerRange === 'FAR' ? 8 : 12 };
-      return null;
+      return Math.abs(dx) > 0.065 || dy > 0.065;
     }
 
-    window.onload = function() {
-      const poseBase = 'https://' + 'cdn.jsdelivr.net/npm/@mediapipe/pose/';
-      const pose = new Pose({ locateFile: (file) => poseBase + file });
-      pose.setOptions({ modelComplexity: 0, smoothLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
-      pose.onResults((res) => {
-        if (!res.poseLandmarks) return;
-        const lm = res.poseLandmarks, nose = lm[0], lSh = lm[11], rSh = lm[12], lWr = lm[15], rWr = lm[16];
-        nosePos = { x: nose.x, y: nose.y }; livePose = { lX: lWr.x, lY: lWr.y, lZ: lWr.z, rX: rWr.x, rY: rWr.y, rZ: rWr.z };
-        const sw = Math.abs(lSh.x - rSh.x), rEl = document.getElementById('range-status');
-        if (sw < 0.22) { playerRange = 'FAR'; rEl.innerText = '📏 JARAK: JAUH'; rEl.style.color = '#95a5a6'; }
-else if (sw > 0.34) { playerRange = 'CLOSE'; rEl.innerText = '🔥 JARAK: DEKAT'; rEl.style.color = '#e74c3c'; }
-else { playerRange = 'MID'; rEl.innerText = '📏 JARAK: SEDERHANA'; rEl.style.color = '#3498db'; }
-isGuarding = (lWr.y < nose.y + 0.12) && (rWr.y < nose.y + 0.12);
-const gEl = document.getElementById('guard-status');
-gEl.innerText = isGuarding ? '🛡️ VR GUARD AKTIF' : '⚠️ GUARD TERBUKA'; gEl.style.color = isGuarding ? '#2ecc71' : '#e67e22';
-const now = Date.now();
-if (gameActive && now - lastPunchTime > 380) {
-const punch = detectPlayerPunch(lWr, prevLeftWrist, nose, lSh) || detectPlayerPunch(rWr, prevRightWrist, nose, rSh);
-if (punch) {
-lastPunchTime = now; lastPlayerHitType = punch.type;
-if (aiGuardTimer > 0 && aiState === 'IDLE') {
-aiHp -= 3; aiHitAnim = 5; playSound('dodge'); updateHPBars();
-showFeedback('🛡️ LAWAN TANGKIS! (-3)', '#3498db'); aiGuardTimer = 0; setTimeout(triggerAIAttack, 250);
-} else {
-const isCounter = (aiState === 'WARNING' || aiState === 'PUNCHING');
-const dmg = isCounter ? punch.dmg + 5 : punch.dmg;
-if (isCounter) { comboSeqId++; aiState = 'IDLE'; }
-aiHp -= dmg; aiHitAnim = 12; aiGuardTimer = 45;
-playSound('punch'); updateHPBars();
-showFeedback(isCounter ? ⚡ COUNTER ${punch.type}! (-${dmg}) : 👊 ${punch.type}! (-${dmg}), '#f1c40f');
-}
-}
-}
-prevLeftWrist = { x: lWr.x, y: lWr.y, z: lWr.z }; prevRightWrist = { x: rWr.x, y: rWr.y, z: rWr.z };
-});
-new Camera(videoElement, { onFrame: async () => { await pose.send({ image: videoElement }); }, width: 640, height: 480 }).start();
-};
+    function executeSingleAIPunch(punchType, seqId) {
+      return new Promise((resolve) => {
+        if (!gameActive || seqId !== comboSeqId) return resolve();
+        aiPunchType = punchType;
+        const isFeint = (matchCfg.style === 'COUNTER' || matchCfg.style === 'TECH') && Math.random() < 0.22;
+        aiState = isFeint ? 'FEINT' : 'WARNING';
+        playSFX('WARN');
+
+        const labelMap = {
+          JAB: '⚡ JAB',
+          HOOK_L: '🌪️ LEFT HOOK',
+          HOOK_R: '💥 RIGHT HOOK',
+          UPPER: '⬆️ UPPERCUT',
+          OVER: '🔨 OVERHAND'
+        };
+        document.getElementById('ai-action-text').textContent = isFeint
+          ? `🎭 FEINT ${labelMap[punchType] || punchType}!`
+          : `⚠️ ${labelMap[punchType] || punchType}!`;
+
+        setTimeout(() => {
+          if (!gameActive || seqId !== comboSeqId) return resolve();
+          if (isFeint) {
+            aiState = 'IDLE';
+            document.getElementById('ai-action-text').textContent = '';
+            return resolve();
+          }
+
+          aiState = 'PUNCHING';
+          punchAnimProgress = 0;
+          playSFX('PUNCH');
+
+          const rangeMult = playerRange === 'CLOSE' ? 1.2 : (playerRange === 'FAR' ? 0.72 : 1.0);
+          const dodged = isPlayerDodging(punchType);
+
+          if (dodged) {
+            playSFX('DODGE');
+            setFeedback('💨 ELAK BERJAYA! Counter sekarang!', '#00cec9', 950);
+          } else if (isGuarding) {
+            const blkDmg = Math.max(1, Math.round(matchCfg.damage * 0.3 * rangeMult));
+            playerHp -= blkDmg;
+            playSFX('BLOCK');
+            setFeedback(`🛡️ BLOCK (-${blkDmg} HP)`, '#3498db', 850);
+            document.getElementById('arena').classList.add('shake');
+            setTimeout(() => document.getElementById('arena').classList.remove('shake'), 250);
+          } else {
+            const hitDmg = Math.max(2, Math.round(matchCfg.damage * rangeMult));
+            playerHp -= hitDmg;
+            playSFX('HIT');
+            setFeedback(`💢 TERKENA ${punchType}! (-${hitDmg} HP)`, '#e74c3c', 950);
+            const flash = document.getElementById('hit-flash');
+            flash.style.opacity = '1';
+            setTimeout(() => { flash.style.opacity = '0'; }, 160);
+            document.getElementById('arena').classList.add('shake');
+            setTimeout(() => document.getElementById('arena').classList.remove('shake'), 300);
+          }
+
+          updateHPUI();
+          if (playerHp <= 0) {
+            endMatch(false);
+            return resolve();
+          }
+
+          setTimeout(() => {
+            if (seqId === comboSeqId) {
+              aiState = 'IDLE';
+              document.getElementById('ai-action-text').textContent = '';
+            }
+            resolve();
+          }, 260);
+        }, matchCfg.warnTime);
+      });
+    }
+
+    function scheduleNextAttack() {
+      clearAttackLoop();
+      if (!gameActive) return;
+      const mySeq = comboSeqId;
+
+      attackLoopTimer = setTimeout(async () => {
+        if (!gameActive || mySeq !== comboSeqId) return;
+        const pool = COMBOS[matchCfg.style] || COMBOS.OUTBOXER;
+        const combo = pool[Math.floor(Math.random() * pool.length)];
+
+        for (let i = 0; i < combo.length; i++) {
+          if (!gameActive || mySeq !== comboSeqId) return;
+          await executeSingleAIPunch(combo[i], mySeq);
+          if (i < combo.length - 1 && gameActive && mySeq === comboSeqId) {
+            await new Promise((r) => setTimeout(r, 220));
+          }
+        }
+        if (gameActive && mySeq === comboSeqId) {
+          scheduleNextAttack();
+        }
+      }, matchCfg.interval);
+    }
+
+    function startFightPhase() {
+      walkoutPhase = 'NONE';
+      gameActive = true;
+      camBox.classList.remove('walkout-zoom');
+      baseNoseX = nosePos.x;
+      baseNoseY = nosePos.y;
+      playerHp = 100;
+      aiHp = 100;
+      updateHPUI();
+      playSFX('BELL');
+      setFeedback('🔔 DING! MULA SPARRING!', '#f1c40f', 1200);
+      scheduleNextAttack();
+    }
+
+    function startWalkoutSequence() {
+      clearAttackLoop();
+      gameActive = false;
+      walkoutPhase = 'PLAYER';
+      walkoutTimer = 0;
+      camBox.classList.add('walkout-zoom');
+      document.getElementById('menu-overlay').style.display = 'none';
+      document.getElementById('ai-title').textContent = matchCfg.title;
+      document.getElementById('ai-action-text').textContent = '🚶 WALKOUT PEMAIN';
+      setFeedback('Bergerak & angkat tangan di hadapan kamera!', '#f1c40f', 2400);
+
+      setTimeout(() => {
+        if (walkoutPhase !== 'PLAYER') return;
+        walkoutPhase = 'AI';
+        walkoutTimer = 0;
+        document.getElementById('ai-action-text').textContent = `🥊 ${matchCfg.title} MASUK RING`;
+        setFeedback('Bersedia! Lawan sedang berjalan masuk...', '#e74c3c', 2000);
+
+        setTimeout(() => {
+          if (walkoutPhase !== 'AI') return;
+          startFightPhase();
+        }, 2100);
+      }, 2600);
+    }
+
+    function startSingleMatch() {
+      getAudio();
+      isTournament = false;
+      document.getElementById('tourney-badge').style.display = 'none';
+      applySetup();
+      startWalkoutSequence();
+    }
+
+    function launchTournamentRound() {
+      const r = TOURNEY_LADDER[tourneyIdx];
+      sel.stage = r.stage;
+      sel.fighter = r.fighter;
+      sel.diff = tourneyDiff;
+      document.getElementById('tourney-badge').style.display = 'block';
+      document.getElementById('tourney-badge').textContent = `🏆 TOURNAMENT (${tourneyDiff.toUpperCase()}): ${r.round} [${tourneyIdx + 1}/4]`;
+      applySetup();
+      startWalkoutSequence();
+    }
+
+    function startTournament(diffKey) {
+      getAudio();
+      isTournament = true;
+      tourneyIdx = 0;
+      tourneyDiff = diffKey;
+      launchTournamentRound();
+    }
+
+    // MediaPipe Pose Detection untuk Sarung Tangan VR, Guard, Jarak & Tumbukan
+    let poseReady = false;
+    function initPoseTracking() {
+      if (poseReady || typeof Pose === 'undefined' || typeof Camera === 'undefined') return;
+      poseReady = true;
+
+      const pose = new Pose({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/pose/${file}`
+      });
+      pose.setOptions({
+        modelComplexity: 1,
+        smoothLandmarks: true,
+        minDetectionConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      });
+
+      pose.onResults((results) => {
+        const lm = results.poseLandmarks;
+        if (!lm) return;
+
+        const nose = lm[0];
+        const lWrist = lm[15];
+        const rWrist = lm[16];
+        const lShoulder = lm[11];
+        const rShoulder = lm[12];
+
+        if (nose) {
+          nosePos.x = nose.x;
+          nosePos.y = nose.y;
+        }
+        if (lWrist) {
+          livePose.lX = lWrist.x;
+          livePose.lY = lWrist.y;
+          livePose.lZ = lWrist.z || 0;
+        }
+        if (rWrist) {
+          livePose.rX = rWrist.x;
+          livePose.rY = rWrist.y;
+          livePose.rZ = rWrist.z || 0;
+        }
+
+        // Anggaran jarak pemain berdasarkan lebar bahu dalam kamera
+        if (lShoulder && rShoulder) {
+          const shoulderSpan = Math.abs(lShoulder.x - rShoulder.x);
+          const rangeEl = document.getElementById('range-status');
+          if (shoulderSpan > 0.25) {
+            playerRange = 'CLOSE';
+            rangeEl.textContent = '📏 JARAK: DEKAT (DAMAGE TINGGI)';
+            rangeEl.style.color = '#e74c3c';
+          } else if (shoulderSpan < 0.14) {
+            playerRange = 'FAR';
+            rangeEl.textContent = '📏 JARAK: JAUH';
+            rangeEl.style.color = '#2ecc71';
+          } else {
+            playerRange = 'MID';
+            rangeEl.textContent = '📏 JARAK: SEDERHANA';
+            rangeEl.style.color = '#3498db';
+          }
+        }
+
+        // Status Guard (kedua tangan berhampiran muka / atas bahu)
+        const guardEl = document.getElementById('guard-status');
+        if (nose && lWrist && rWrist) {
+          const lNear = Math.hypot(lWrist.x - nose.x, lWrist.y - nose.y) < 0.26;
+          const rNear = Math.hypot(rWrist.x - nose.x, rWrist.y - nose.y) < 0.26;
+          isGuarding = lNear && rNear;
+          if (isGuarding) {
+            guardEl.textContent = '🛡️ GUARD AKTIF';
+            guardEl.style.color = '#2ecc71';
+          } else {
+            guardEl.textContent = '⚠️ GUARD TERBUKA';
+            guardEl.style.color = '#f39c12';
+          }
+        }
+
+        // Pengesanan tumbukan pantas (Left / Right)
+        const now = Date.now();
+        if (gameActive && now - lastPunchTime > 360) {
+          if (lWrist && prevLeftWrist) {
+            const vL = Math.hypot(lWrist.x - prevLeftWrist.x, lWrist.y - prevLeftWrist.y) + Math.max(0, prevLeftWrist.z - lWrist.z) * 1.4;
+            if (vL > 0.14) {
+              lastPunchTime = now;
+              const pType = Math.abs(lWrist.x - 0.5) > 0.24 ? 'HOOK' : 'JAB';
+              const dmg = pType === 'HOOK' ? 14 : 10;
+              playSFX('PUNCH');
+              damageAI(dmg, pType);
+            }
+          }
+          if (rWrist && prevRightWrist) {
+            const vR = Math.hypot(rWrist.x - prevRightWrist.x, rWrist.y - prevRightWrist.y) + Math.max(0, prevRightWrist.z - rWrist.z) * 1.4;
+            if (vR > 0.14) {
+              lastPunchTime = now;
+              const pType = rWrist.y < (nose ? nose.y - 0.06 : 0.3) ? 'OVERHAND' : (rWrist.y > (nose ? nose.y + 0.12 : 0.55) ? 'UPPERCUT' : 'HOOK');
+              const dmg = pType === 'OVERHAND' || pType === 'UPPERCUT' ? 16 : 13;
+              playSFX('PUNCH');
+              damageAI(dmg, pType);
+            }
+          }
+        }
+
+        prevLeftWrist = lWrist ? { x: lWrist.x, y: lWrist.y, z: lWrist.z || 0 } : null;
+        prevRightWrist = rWrist ? { x: rWrist.x, y: rWrist.y, z: rWrist.z || 0 } : null;
+      });
+
+      const cam = new Camera(videoElement, {
+        onFrame: async () => {
+          try { await pose.send({ image: videoElement }); } catch (e) {}
+        },
+        width: 640,
+        height: 480
+      });
+      cam.start().catch(() => {
+        document.getElementById('cam-label').textContent = '⚠️ CAM TIDAK AKTIF (GUNAKAN KEYBOARD)';
+      });
+    }
+
+    // Kawalan Keyboard sandaran untuk ujian pantas tanpa kamera
+    window.addEventListener('keydown', (e) => {
+      if (!gameActive) return;
+      if (e.key === 'a' || e.key === 'ArrowLeft') nosePos.x = Math.max(0.2, nosePos.x - 0.12);
+      if (e.key === 'd' || e.key === 'ArrowRight') nosePos.x = Math.min(0.8, nosePos.x + 0.12);
+      if (e.key === 's' || e.key === 'ArrowDown') nosePos.y = Math.min(0.8, nosePos.y + 0.12);
+      if (e.key === 'w' || e.key === 'ArrowUp') nosePos.y = Math.max(0.2, nosePos.y - 0.12);
+      if (e.key === 'g' || e.key === 'Shift') {
+        isGuarding = !isGuarding;
+        const guardEl = document.getElementById('guard-status');
+        guardEl.textContent = isGuarding ? '🛡️ GUARD AKTIF' : '⚠️ GUARD TERBUKA';
+        guardEl.style.color = isGuarding ? '#2ecc71' : '#f39c12';
+      }
+      if (e.key === 'j' || e.key === ' ') {
+        playSFX('PUNCH');
+        damageAI(11, 'JAB');
+      }
+      if (e.key === 'k') {
+        playSFX('PUNCH');
+        damageAI(15, 'HOOK');
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      if (['a','d','w','s','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+        nosePos.x = baseNoseX;
+        nosePos.y = baseNoseY;
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      camera3D.aspect = window.innerWidth / window.innerHeight;
+      camera3D.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    applySetup();
+    initPoseTracking();
+  </script>
+</body>
+</html>
